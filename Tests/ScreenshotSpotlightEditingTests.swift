@@ -29,8 +29,9 @@ enum ScreenshotSpotlightEditingTests {
         static let dragCopy = NSCursor()
         enum FrameResizePosition { case topLeft, topRight, bottomLeft, bottomRight }
         struct FrameResizeDirections { static let all = FrameResizeDirections() }
+        static let diagonalResize = NSCursor()
         static func frameResize(position: FrameResizePosition, directions: FrameResizeDirections) -> NSCursor {
-            NSCursor()
+            diagonalResize
         }
         static var current: NSCursor?
         func set() { NSCursor.current = self }
@@ -155,6 +156,27 @@ enum ScreenshotSpotlightEditingTests {
         suite.expect(insideCursor === NSCursor.crosshair && cornerCursor === NSCursor.openHand
                 && edgeCursor === NSCursor.openHand && boxCursor === NSCursor.openHand,
                "the spotlight hover offers a fresh region's handles and edge, and draws inside it")
+
+        // Text grips and Option offer what a press there would do.
+        let text = model(tool: .select, selected: .text)
+        func cursor(_ point: CGPoint, optionHeld: Bool = false) -> NSCursor? {
+            Bar(model: text).updateHoverCursor(at: point, optionHeld: optionHeld)
+            return NSCursor.current
+        }
+        let unpicked = model(tool: .select, selected: .text)
+        unpicked.selectedID = nil
+        Bar(model: unpicked).updateHoverCursor(at: CGPoint(x: rect.maxX, y: rect.midY), optionHeld: false)
+        let unpickedSide = NSCursor.current
+        suite.expect(cursor(CGPoint(x: rect.maxX, y: rect.midY)) === NSCursor.resizeLeftRight
+                && cursor(CGPoint(x: rect.minX - 4, y: rect.midY)) === NSCursor.resizeLeftRight
+                && cursor(CGPoint(x: rect.maxX, y: rect.maxY)) === NSCursor.diagonalResize
+                && cursor(CGPoint(x: rect.minX, y: rect.minY)) === NSCursor.diagonalResize
+                && cursor(CGPoint(x: rect.midX, y: rect.midY)) === NSCursor.arrow
+                && unpickedSide === NSCursor.arrow,
+               "selected text offers its sides for wrapping and its corners for scaling, and nothing else does")
+        suite.expect(cursor(CGPoint(x: rect.midX, y: rect.midY), optionHeld: true) === NSCursor.dragCopy
+                && cursor(CGPoint(x: rect.maxX + 40, y: rect.midY), optionHeld: true) === NSCursor.arrow,
+               "holding Option over a mark offers a copy, and only over a mark")
 
         let pickedRegion = model(tool: .select, selected: .spotlight)
         let pickedBox = model(tool: .select, selected: .rect)
