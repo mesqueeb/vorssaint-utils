@@ -24,6 +24,14 @@ enum ScreenshotSpotlightEditingTests {
         static let crosshair = NSCursor()
         static let iBeam = NSCursor()
         static let arrow = NSCursor()
+        static let resizeLeftRight = NSCursor()
+        static let resizeUpDown = NSCursor()
+        static let dragCopy = NSCursor()
+        enum FrameResizePosition { case topLeft, topRight, bottomLeft, bottomRight }
+        struct FrameResizeDirections { static let all = FrameResizeDirections() }
+        static func frameResize(position: FrameResizePosition, directions: FrameResizeDirections) -> NSCursor {
+            NSCursor()
+        }
         static var current: NSCursor?
         func set() { NSCursor.current = self }
     }
@@ -37,6 +45,7 @@ enum ScreenshotSpotlightEditingTests {
         let imageSize = CGSize(width: 200, height: 100)
         var dragStart: CGPoint = .zero
         var dragRegistered = false
+        var duplicatesOnDrag = false
         var editingSelectedAnnotation = false
         var cropDraft: CGRect?
         var cropLoupePoint: CGPoint?
@@ -102,16 +111,16 @@ enum ScreenshotSpotlightEditingTests {
         }
 
         let corner = model(tool: .spotlight, selected: .spotlight)
-        corner.beginDrag(at: CGPoint(x: rect.minX, y: rect.minY))
+        corner.beginDrag(at: CGPoint(x: rect.minX, y: rect.minY), duplicating: false)
         let edge = model(tool: .spotlight, selected: .spotlight)
-        edge.beginDrag(at: CGPoint(x: rect.minX, y: rect.minY + 15))
+        edge.beginDrag(at: CGPoint(x: rect.minX, y: rect.minY + 15), duplicating: false)
         suite.expect(corner.editingSelectedAnnotation && corner.annotations.count == 1
                 && corner.selectDrags.count == 1
                 && edge.editingSelectedAnnotation && edge.annotations.count == 1,
                "the spotlight tool resizes a fresh region from its handles and moves it by its edge")
 
         let inside = model(tool: .spotlight, selected: .spotlight)
-        inside.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY))
+        inside.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY), duplicating: false)
         suite.expect(!inside.editingSelectedAnnotation && inside.selectDrags.isEmpty
                 && inside.annotations.count == 2 && inside.selectedID == nil
                 && inside.registeredUndo == 0
@@ -120,13 +129,13 @@ enum ScreenshotSpotlightEditingTests {
                "a drag inside a fresh spotlight region starts another region")
 
         let box = model(tool: .rect, selected: .rect)
-        box.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY))
+        box.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY), duplicating: false)
         suite.expect(box.editingSelectedAnnotation && box.annotations.count == 1,
                "other rectangle tools still move a fresh mark from inside it")
 
         let expanding = model(tool: .expandCanvas, selected: .rect)
-        expanding.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY))
-        Bar(model: expanding).updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY))
+        expanding.beginDrag(at: CGPoint(x: rect.midX, y: rect.midY), duplicating: false)
+        Bar(model: expanding).updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY), optionHeld: false)
         suite.expect(!expanding.editingSelectedAnnotation && expanding.selectDrags.isEmpty
                 && expanding.annotations.count == 1
                 && expanding.expansionDraft == CGRect(origin: .zero, size: expanding.imageSize)
@@ -134,14 +143,14 @@ enum ScreenshotSpotlightEditingTests {
                "expanding the canvas never moves a picked mark, and the hover never offers to")
 
         let hovered = model(tool: .spotlight, selected: .spotlight)
-        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY))
+        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY), optionHeld: false)
         let insideCursor = NSCursor.current
-        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.minX, y: rect.minY))
+        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.minX, y: rect.minY), optionHeld: false)
         let cornerCursor = NSCursor.current
-        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.minX, y: rect.minY + 15))
+        Bar(model: hovered).updateHoverCursor(at: CGPoint(x: rect.minX, y: rect.minY + 15), optionHeld: false)
         let edgeCursor = NSCursor.current
         Bar(model: model(tool: .rect, selected: .rect))
-            .updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY))
+            .updateHoverCursor(at: CGPoint(x: rect.midX, y: rect.midY), optionHeld: false)
         let boxCursor = NSCursor.current
         suite.expect(insideCursor === NSCursor.crosshair && cornerCursor === NSCursor.openHand
                 && edgeCursor === NSCursor.openHand && boxCursor === NSCursor.openHand,
