@@ -2659,6 +2659,8 @@ def main():
                                    "    private var showsSpotlightControls:",
                                    "    private var spotlightDimValue:"])
           + declaration(editor_view, "    private func updateHoverCursor(").replace("private func", "func", 1)
+          + declaration(editor_view, "    private func drawSelectionChrome(").replace("private func", "func", 1)
+          + declaration(editor_view, "    private func counterBox(")
           + "}\n}\n")
     capture_service = "Sources/Vorssaint/Services/QuickTools/ScreenCaptureService.swift"
     def countdown_method(path, prefix):

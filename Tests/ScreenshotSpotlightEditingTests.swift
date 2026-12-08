@@ -178,6 +178,34 @@ enum ScreenshotSpotlightEditingTests {
                 && cursor(CGPoint(x: rect.maxX + 40, y: rect.midY), optionHeld: true) === NSCursor.arrow,
                "holding Option over a mark offers a copy, and only over a mark")
 
+        // Selected text draws grips at its corners and sides, and none on top or bottom.
+        func grips(_ selected: ScreenshotSupport.Tool) -> [ScreenshotSupport.Handle: Bool] {
+            let picked = model(tool: .select, selected: selected)
+            let size = picked.imageSize
+            guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                          bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return [:] }
+            context.translateBy(x: 0, y: size.height)
+            context.scaleBy(x: 1, y: -1)
+            Bar(model: picked).drawSelectionChrome(context)
+            guard let image = context.makeImage() else { return [:] }
+            var drawn: [ScreenshotSupport.Handle: Bool] = [:]
+            for handle in ScreenshotSupport.Handle.allCases {
+                let point = handle.position(in: rect)
+                drawn[handle] = ScreenshotCanvasSupportTests.pixel(image, x: Int(point.x), y: Int(point.y))
+                    == [255, 255, 255, 255]
+            }
+            return drawn
+        }
+        let textGrips = grips(.text)
+        suite.expect(textGrips[.topLeft] == true && textGrips[.topRight] == true
+                && textGrips[.bottomLeft] == true && textGrips[.bottomRight] == true
+                && textGrips[.left] == true && textGrips[.right] == true
+                && textGrips[.top] == false && textGrips[.bottom] == false,
+               "selected text shows grips at its corners and sides: \(textGrips)")
+
         let pickedRegion = model(tool: .select, selected: .spotlight)
         let pickedBox = model(tool: .select, selected: .rect)
         let nothingPicked = Model(image: image)
